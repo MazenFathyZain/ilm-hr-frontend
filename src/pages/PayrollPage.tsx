@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { Payslip, SalaryType, Settings, User } from '../api/types'
 import { useToast } from '../components/Toast'
 import { Badge, Button, Card, Empty, ErrorBox, Field, Loading, Modal, PageHeader, Person, StatusBadge } from '../components/ui'
 import { useI18n } from '../i18n/I18nContext'
-import { DEDUCTION_KEYS, EARNING_KEYS, deductionLabel, earningLabel, fmtMoney, fmtMonth, thisMonth } from '../lib/format'
+import { DEDUCTION_KEYS, EARNING_KEYS, deductionLabel, earningLabel, fmtDate, fmtMoney, fmtMonth, thisMonth } from '../lib/format'
 import { useApi } from '../lib/useApi'
 
 interface Suggestion {
@@ -13,7 +13,29 @@ interface Suggestion {
   hourly_rate: number
   earnings: Record<string, number>
   deductions: Record<string, number>
-  basis: { absent_days: number; late_days: number; overtime_hours: number; daily_rate: number; worked_hours: number; hourly_rate: number }
+  basis: { absent_days: number; late_days: number; overtime_hours: number; daily_rate: number; worked_hours: number; hourly_rate: number; late?: LateBasis; pending_penalties?: { count: number; amount: number } }
+}
+
+interface LateDay {
+  date: string
+  scheduled_start_at: string
+  actual_check_in_at: string
+  actual_late_minutes: number
+  grace_period_minutes: number
+  deductible_late_minutes: number
+  hourly_rate: number
+  late_deduction: number
+}
+
+interface LateBasis {
+  enabled: boolean
+  days: LateDay[]
+  late_days: number
+  total_actual_late_minutes: number
+  total_deductible_late_minutes: number
+  total_deduction: number
+  applies: boolean
+  paid_by_actual_time: boolean
 }
 
 export function PayrollPage() {
@@ -88,14 +110,14 @@ export function PayrollPage() {
         )}
       </Card>
       {editing && (
-        <PayslipEditor month={month} currency={cur} {...editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload() }} />
+        <PayslipEditor month={month} currency={cur} timeZone={settings.data?.timezone} {...editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload() }} />
       )}
     </>
   )
 }
 
-function PayslipEditor({ month, currency, userId, payslip, onClose, onSaved }: {
-  month: string; currency?: string; userId: number | null; payslip: Payslip | null; onClose: () => void; onSaved: () => void
+function PayslipEditor({ month, currency, timeZone, userId, payslip, onClose, onSaved }: {
+  month: string; currency?: string; timeZone?: string; userId: number | null; payslip: Payslip | null; onClose: () => void; onSaved: () => void
 }) {
   const toast = useToast()
   const { t } = useI18n()
@@ -109,6 +131,12 @@ function PayslipEditor({ month, currency, userId, payslip, onClose, onSaved }: {
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<unknown>(null)
 
+  // For a saved payslip, load the calculation details (late days etc.) without changing the saved figures.
+  useEffect(() => {
+    if (!payslip) return
+    api.get<Suggestion>('/payslips/suggest', { user_id: payslip.user_id, month }).then((s) => setBasis(s.basis), () => {})
+  }, [payslip, month])
+
   async function suggest(forUser = uid) {
     if (!forUser) return
     setFormError(null)
@@ -118,7 +146,7 @@ function PayslipEditor({ month, currency, userId, payslip, onClose, onSaved }: {
       setSalaryType(s.salary_type)
       // Keep manually entered items (tax, insurance…) and refresh the calculated ones.
       setEarnings((e) => ({ ...e, overtime: s.earnings.overtime, reward: s.earnings.reward, other: s.earnings.other }))
-      setDeductions((d) => ({ ...d, absence: s.deductions.absence, penalties: s.deductions.penalties }))
+      setDeductions((d) => ({ ...d, late: s.deductions.late ?? 0, absence: s.deductions.absence, penalties: s.deductions.penalties }))
       setBasis(s.basis)
     } catch (e) {
       setFormError(e)
@@ -181,6 +209,10 @@ function PayslipEditor({ month, currency, userId, payslip, onClose, onSaved }: {
             : t('basis_text', { absent: basis.absent_days, late: basis.late_days, ot: basis.overtime_hours, rate: fmtMoney(basis.daily_rate, currency) })}
         </p>
       )}
+      {!!basis?.pending_penalties?.count && (
+        <p className="notice notice-amber small">{t('payslip_pending_penalties', { n: basis.pending_penalties.count, amount: fmtMoney(basis.pending_penalties.amount, currency) })}</p>
+      )}
+      {basis?.late && <LateDetails late={basis.late} currency={currency} timeZone={timeZone} hourly={hourly} />}
       <div className="grid-2">
         <LineItems title={t('earnings')} keys={EARNING_KEYS} label={earningLabel} values={earnings} onChange={setEarnings} tone="green" />
         <LineItems title={t('deductions')} keys={DEDUCTION_KEYS} label={deductionLabel} values={deductions} onChange={setDeductions} tone="red" />
@@ -188,6 +220,44 @@ function PayslipEditor({ month, currency, userId, payslip, onClose, onSaved }: {
       </div>
       <div className="net-row">{t('net_salary')} <strong>{fmtMoney(Math.round(net * 100) / 100, currency)}</strong></div>
     </Modal>
+  )
+}
+
+function LateDetails({ late, currency, timeZone, hourly }: { late: LateBasis; currency?: string; timeZone?: string; hourly: boolean }) {
+  const { t } = useI18n()
+  if (!late.enabled) return <p className="muted small">{t('late_ded_disabled')}</p>
+  if (hourly || late.paid_by_actual_time) return <p className="muted small">{t('late_ded_hourly_note')}</p>
+  if (!late.days.length) return <p className="muted small">{t('late_ded_none')}</p>
+  const time = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
+  return (
+    <div className="line-items">
+      <h3 className="text-red">{t('late_ded_details')}</h3>
+      <p className="muted small">
+        {t('late_ded_summary', { actual: late.total_actual_late_minutes, deductible: late.total_deductible_late_minutes, total: fmtMoney(late.total_deduction, currency) })}
+      </p>
+      <div className="table-wrap">
+        <table>
+          <thead><tr>
+            <th>{t('date')}</th><th>{t('late_ded_scheduled')}</th><th>{t('late_ded_check_in')}</th><th className="end">{t('late_ded_actual')}</th>
+            <th className="end">{t('late_ded_grace')}</th><th className="end">{t('late_ded_deductible')}</th><th className="end">{t('late_ded_rate')}</th><th className="end">{t('amount')}</th>
+          </tr></thead>
+          <tbody>
+            {late.days.map((d) => (
+              <tr key={d.date}>
+                <td className="nowrap">{fmtDate(d.date)}</td>
+                <td dir="ltr">{time(d.scheduled_start_at)}</td>
+                <td dir="ltr">{time(d.actual_check_in_at)}</td>
+                <td className="end">{d.actual_late_minutes}</td>
+                <td className="end">{d.grace_period_minutes}</td>
+                <td className="end">{d.deductible_late_minutes}</td>
+                <td className="end">{fmtMoney(d.hourly_rate, currency)}</td>
+                <td className="end text-red">{d.late_deduction ? `−${fmtMoney(d.late_deduction, currency)}` : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   )
 }
 

@@ -177,9 +177,15 @@ export interface Adjustment {
   user_name: string
   kind: 'penalty' | 'reward'
   amount: number
+  hours: number | null
   reason: string
   date: string
   created_by_name: string | null
+  status: 'approved' | 'pending' | 'rejected'
+  source: 'manual' | 'late_auto'
+  days: number | null
+  reviewed_by_name: string | null
+  reviewed_at: string | null
 }
 
 export interface HrDocument {
@@ -206,7 +212,13 @@ export interface Settings {
   required_documents: string[]
   currency: string
   auto_checkout_on_leave: boolean
+  auto_late_deduction: boolean
+  standard_daily_hours: number
+  late_penalty_enabled: boolean
+  late_penalty_tiers: LatePenaltyTier[]
 }
+
+export interface LatePenaltyTier { count: number; days: number }
 
 export interface Holiday { date: string; name: string }
 

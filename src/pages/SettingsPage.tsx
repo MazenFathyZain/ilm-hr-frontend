@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { api } from '../api/client'
-import type { Holiday, Settings } from '../api/types'
+import type { Holiday, LatePenaltyTier, Settings } from '../api/types'
 import { Icon } from '../components/Icon'
 import { useToast } from '../components/Toast'
 import { Button, Card, ErrorBox, Field, Loading, PageHeader } from '../components/ui'
@@ -46,6 +46,10 @@ function SettingsForm({ initial }: { initial: Settings }) {
     await api.put('/holidays', holiday).then(() => { setHoliday({ date: '', name: '' }); holidays.reload() }, (err) => toast.error(err))
   }
 
+  const tiers = form.late_penalty_tiers ?? []
+  const setTiers = (next: LatePenaltyTier[]) => setForm({ ...form, late_penalty_tiers: next })
+  const setTier = (i: number, tier: LatePenaltyTier) => setTiers(tiers.map((x, j) => (j === i ? tier : x)))
+
   const toggleDay = (d: number) => setForm({ ...form, weekend_days: form.weekend_days.includes(d) ? form.weekend_days.filter((x) => x !== d) : [...form.weekend_days, d] })
 
   return (
@@ -77,6 +81,55 @@ function SettingsForm({ initial }: { initial: Settings }) {
                     <input type="checkbox" className="sr-only" checked={form.weekend_days.includes(i)} onChange={() => toggleDay(i)} />{weekdayLabel(i)}
                   </label>
                 ))}
+              </div>
+            </fieldset>
+          </div>
+        </Card>
+        <Card title={t('late_deduction_title')} icon="clock">
+          <div className="form-grid">
+            <label className="switch-row field-wide">
+              <input type="checkbox" checked={form.auto_late_deduction ?? true}
+                onChange={(e) => setForm({ ...form, auto_late_deduction: e.target.checked })} />
+              <span>
+                <strong>{t('auto_late_deduction_title')}</strong>
+                <span className="field-hint" style={{ display: 'block' }}>{t('auto_late_deduction_hint', { grace: form.late_grace_minutes })}</span>
+              </span>
+            </label>
+            <Field label={t('standard_daily_hours')} hint={t('standard_daily_hours_hint')}>
+              <input type="number" min={1} max={24} step="0.5" value={form.standard_daily_hours ?? 9} onChange={(e) => setForm({ ...form, standard_daily_hours: Number(e.target.value) })} />
+            </Field>
+          </div>
+        </Card>
+        <Card title={t('late_penalty_title')} icon="alert">
+          <div className="form-grid">
+            <label className="switch-row field-wide">
+              <input type="checkbox" checked={form.late_penalty_enabled ?? true}
+                onChange={(e) => setForm({ ...form, late_penalty_enabled: e.target.checked })} />
+              <span>
+                <strong>{t('late_penalty_switch')}</strong>
+                <span className="field-hint" style={{ display: 'block' }}>{t('late_penalty_hint')}</span>
+              </span>
+            </label>
+            <fieldset className="field-wide plain-fieldset" disabled={form.late_penalty_enabled === false}>
+              <legend className="field-label">{t('late_penalty_tiers')}</legend>
+              <div className="tier-list">
+                {tiers.map((tier, i) => (
+                  <div key={i} className="tier-row">
+                    <span>{t('tier_from')}</span>
+                    <input type="number" min={1} max={31} step={1} value={tier.count} aria-label={t('tier_count')}
+                      onChange={(e) => setTier(i, { ...tier, count: Number(e.target.value) })} />
+                    <span>{t('tier_count_suffix')}</span>
+                    <input type="number" min={0.25} max={30} step={0.25} value={tier.days} aria-label={t('tier_days')}
+                      onChange={(e) => setTier(i, { ...tier, days: Number(e.target.value) })} />
+                    <span>{t('tier_days_suffix')}</span>
+                    <Button size="sm" variant="ghost" type="button" onClick={() => setTiers(tiers.filter((_, j) => j !== i))}>{t('remove')}</Button>
+                  </div>
+                ))}
+                <div>
+                  <Button size="sm" variant="secondary" type="button" icon="plus"
+                    onClick={() => setTiers([...tiers, { count: (tiers.at(-1)?.count ?? 2) + 1, days: tiers.at(-1)?.days ?? 0.25 }])}>{t('add_tier')}</Button>
+                </div>
+                <span className="field-hint">{t('late_penalty_tiers_hint')}</span>
               </div>
             </fieldset>
           </div>

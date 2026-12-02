@@ -607,3 +607,12 @@ tbody tr:hover { background: var(--surface-2); }
 .shift { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; white-space: nowrap; }
 .shift .icon { opacity: .7; }
 .shift-custom { color: var(--blue); background: var(--blue-soft); padding: 2px 8px; border-radius: 99px; font-weight: 700; }
+
+/* Suggested (automatic) lateness penalties */
+.notice { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin: 0 0 16px; border-radius: var(--radius-sm); }
+.notice-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent); }
+.notice > span { flex: 1; min-width: 200px; }
+tr.row-muted td { opacity: 0.55; }
+.tier-list { display: flex; flex-direction: column; gap: 8px; }
+.tier-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tier-row input { width: 80px; }
