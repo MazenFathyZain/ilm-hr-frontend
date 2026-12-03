@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, uploadFile } from '../api/client'
 import type { AttendanceRecord, HrRequest, LeaveBalances, MonthSummary, User } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import { LateCell } from '../components/LateCell'
 import { Icon } from '../components/Icon'
 import { useToast } from '../components/Toast'
 import { Avatar, Badge, Button, Card, Empty, ErrorBox, Field, Loading, Stat, StatusBadge } from '../components/ui'
@@ -169,7 +170,7 @@ export function EmployeeDetailPage() {
                     <td>{fmtDate(r.work_date)}</td>
                     <td className="num">{r.check_in_time ?? '—'} <span className="muted small">{r.check_in_location}</span></td>
                     <td className="num">{r.check_out_time ?? '—'} <span className="muted small">{r.check_out_location}</span></td>
-                    <td>{r.late_minutes ? <Badge tone="amber">{fmtMinutes(r.late_minutes)}</Badge> : '—'}</td>
+                    <td><LateCell rec={r} name={u.name} onChanged={att.reload} /></td>
                     <td>{fmtMinutes(r.worked_minutes)}</td>
                   </tr>
                 ))}

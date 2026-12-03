@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api, download } from '../api/client'
 import type { AttendanceRecord, Board, BoardRow, BoardStatus, Team, User } from '../api/types'
 import { Icon } from '../components/Icon'
+import { LateCell } from '../components/LateCell'
 import { useAuth } from '../auth/AuthContext'
 import { useToast } from '../components/Toast'
 import { Badge, Button, Card, Empty, ErrorBox, Field, Loading, Modal, PageHeader, Person, StatusBadge, Tabs } from '../components/ui'
@@ -67,7 +68,7 @@ function DailyBoard({ onEdit }: { onEdit: (t: EditTarget) => void }) {
                   <td><StatusBadge status={r.status} label={boardLabel(r.status)} /></td>
                   <td className="num">{r.record?.check_in_time ?? '—'}<div className="muted small">{r.record?.check_in_location}</div></td>
                   <td className="num">{r.record?.check_out_time ?? '—'}<div className="muted small">{r.record?.check_out_location}</div>{r.record && <LeftBadge rec={r.record} />}</td>
-                  <td>{r.record?.late_minutes ? <Badge tone="amber">{fmtMinutes(r.record.late_minutes)}</Badge> : '—'}</td>
+                  <td><LateCell rec={r.record} name={r.name} onChanged={reload} /></td>
                   <td>{fmtMinutes(r.record?.worked_minutes)}</td>
                   {isManager && (
                     <td className="right">
@@ -131,7 +132,7 @@ function Records({ onEdit }: { onEdit: (t: EditTarget) => void }) {
                   <td><Person name={r.user_name} avatar={r.user_avatar_url} sub={r.team_name} /></td>
                   <td className="num">{r.check_in_time ?? '—'}<div className="muted small">{r.check_in_location}</div></td>
                   <td className="num">{r.check_out_time ?? '—'}<div className="muted small">{r.check_out_location}</div><LeftBadge rec={r} /></td>
-                  <td>{r.late_minutes ? <Badge tone="amber">{fmtMinutes(r.late_minutes)}</Badge> : '—'}</td>
+                  <td><LateCell rec={r} name={r.user_name} onChanged={reload} /></td>
                   <td>{fmtMinutes(r.worked_minutes)}</td>
                   <td className="small">{r.note}{r.edited_by ? <span className="muted"> ({t('edited')})</span> : null}</td>
                   {isManager && (

@@ -96,6 +96,10 @@ export interface AttendanceRecord {
   away_minutes: number
   note: string | null
   edited_by: number | null
+  late_excused: boolean
+  late_excused_by_name: string | null
+  late_excused_at: string | null
+  late_excuse_reason: string | null
 }
 
 export type BoardStatus = 'present' | 'late' | 'absent' | 'on_leave' | 'day_off' | 'not_yet'

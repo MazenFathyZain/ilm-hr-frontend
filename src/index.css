@@ -616,3 +616,8 @@ tr.row-muted td { opacity: 0.55; }
 .tier-list { display: flex; flex-direction: column; gap: 8px; }
 .tier-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tier-row input { width: 80px; }
+
+/* Late minutes cell: badge + excused badge + manager action */
+.late-cell { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.late-cell .late-excused .badge { text-decoration: line-through; }
+.late-cell > .muted { flex-basis: 100%; }

@@ -25,12 +25,15 @@ interface LateDay {
   deductible_late_minutes: number
   hourly_rate: number
   late_deduction: number
+  excused?: boolean
+  excuse_reason?: string | null
 }
 
 interface LateBasis {
   enabled: boolean
   days: LateDay[]
   late_days: number
+  excused_days?: number
   total_actual_late_minutes: number
   total_deductible_late_minutes: number
   total_deduction: number
@@ -234,6 +237,7 @@ function LateDetails({ late, currency, timeZone, hourly }: { late: LateBasis; cu
       <h3 className="text-red">{t('late_ded_details')}</h3>
       <p className="muted small">
         {t('late_ded_summary', { actual: late.total_actual_late_minutes, deductible: late.total_deductible_late_minutes, total: fmtMoney(late.total_deduction, currency) })}
+        {late.excused_days ? ` ${t('late_excused_days', { n: late.excused_days })}` : ''}
       </p>
       <div className="table-wrap">
         <table>
@@ -243,7 +247,7 @@ function LateDetails({ late, currency, timeZone, hourly }: { late: LateBasis; cu
           </tr></thead>
           <tbody>
             {late.days.map((d) => (
-              <tr key={d.date}>
+              <tr key={d.date} className={d.excused ? 'row-muted' : undefined}>
                 <td className="nowrap">{fmtDate(d.date)}</td>
                 <td dir="ltr">{time(d.scheduled_start_at)}</td>
                 <td dir="ltr">{time(d.actual_check_in_at)}</td>
@@ -251,7 +255,9 @@ function LateDetails({ late, currency, timeZone, hourly }: { late: LateBasis; cu
                 <td className="end">{d.grace_period_minutes}</td>
                 <td className="end">{d.deductible_late_minutes}</td>
                 <td className="end">{fmtMoney(d.hourly_rate, currency)}</td>
-                <td className="end text-red">{d.late_deduction ? `−${fmtMoney(d.late_deduction, currency)}` : '—'}</td>
+                <td className="end text-red">{d.excused
+                  ? <span title={d.excuse_reason ?? undefined}><Badge tone="green">{t('late_excused')}</Badge></span>
+                  : d.late_deduction ? `−${fmtMoney(d.late_deduction, currency)}` : '—'}</td>
               </tr>
             ))}
           </tbody>
